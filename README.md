@@ -1,12 +1,9 @@
 # first-run-instruments
 
-Two small experiments from studying Clay's developer surface as a new user — the
-agent plugin, the `clay` CLI, the public API, and the Workflows docs — before and
-during my first days in the product. Clay already exposes balances, per-item
-estimates, run totals, warnings, and (on Enterprise) budgets; it also teaches
-how to prompt its research agent for citations and a "not found" answer. These
-two tools test whether a first-time user can turn those signals into a simple
-forecast and a simple review routine.
+A citation verifier for Claygent output, plus the small credit sampler I used
+to measure my own first run. Both came out of studying Clay's developer
+surface as a new user — the agent plugin, the `clay` CLI, the public API, and
+the Workflows docs — before and during my first days in the product.
 
 > This repository reimplements general patterns I developed in production work,
 > using new code and synthetic data. It contains no client code or confidential
@@ -14,20 +11,21 @@ forecast and a simple review routine.
 > beyond the public CLI and API.
 
 <!-- TODO before sending: after the live weekend, replace this line with one
-     sentence on what the instruments showed on my own workspace, and re-record
-     the fixtures. Until then, every number in fixtures/ is synthetic. -->
+     sentence on what the verifier showed on my own Claygent column, and
+     re-record the fixtures. Until then, every number in fixtures/ is synthetic. -->
 
-## What's here
+## claygent-verify (`tools/verify`) — the thing this repo is for
 
-| Tool | One line | The learner's question it answers |
-|---|---|---|
-| `clay-burn` (`tools/burn`) | Samples `clay credits` on a schedule; estimates runway at the observed rate and a cycle-end projection; flags intervals that burn far above the median and lists the tables that grew and the workflow runs whose reported totals overlap the interval; sizes a routine before you run it (`plan`). | "At this pace, when do I run out — and which thing I did is the reason?" A planning view on top of Clay's existing usage and control surfaces. |
-| `claygent-verify` (`tools/verify`) | Second pass over Claygent output. Deterministic checks first (URL resolves, quote is on the page, the claim's numbers are on the page, `found=false` rows carry no fabricated claim); a model judges only rows that passed; the judge's quoted span is itself checked against the page and rejected if it is not there. The offline subset also runs as a Python code node inside a Workflow. | "Can I trust what the research agent just wrote?" — asked the way a grader would ask it: novice error, deterministic check, human-review rule, measured result. |
-
-Clean-room TypeScript, strict `tsc`, `vitest`; runtime deps are `@anthropic-ai/sdk`
-and `zod` for the judge, nothing else.
-
-## The rubric pattern (why `tools/verify` looks the way it does)
+Claygent's own guidance already hardens research: force a schema, ask for the
+source URL, allow "Not found," test in Claygent Builder, and — Clay's own
+recommendation — spot-check a sample by hand. What nobody ships is the step
+after that: **fetch the cited page and check whether it actually supports the
+claim.** This does that, the way a grader would: deterministic checks first
+(URL resolves, the quote is on the page, the claim's numbers are on the page,
+`found=false` rows carry no fabricated claim), then a model judges only the rows
+that passed, then the judge's own quoted span is checked against the page and
+the row is rejected if it is not there. The offline subset also runs as a Python
+code node inside a Workflow, and it fails closed.
 
 The same rule lives three times on purpose, and a test fails if they drift:
 
@@ -48,24 +46,11 @@ severity, that every rule has a failing golden case, that the prompt references
 only real rules, and that the Python code node agrees with TypeScript on every
 golden case it covers.
 
-## Run it
-
 ```bash
-npm install
-npm run typecheck && npm test          # 72 tests, no network, no keys
-
-# burn — needs the Clay agent plugin's `clay` CLI on PATH and `clay login`
-npx tsx tools/burn/cli.ts sample --tables all --workflows all --note "started import"
-npx tsx tools/burn/cli.ts report --window 6h --cycle-end 2026-09-01T00:00:00Z
-npx tsx tools/burn/cli.ts watch --every 5m --workflows all --alert-pct 20 --alert-hours 24
-npx tsx tools/burn/cli.ts plan function:tbl_xxx --items 250   # exit 3 = exceeds; "unknown" is not "fits"
-
-# verify — rows from a file, or straight from a table via the CLI
 npx tsx tools/verify/cli.ts --input rows.json --judge none --md report.md
 npx tsx tools/verify/cli.ts --table tbl_xxx --map "claim=Research,url=Source URL,found=Found,quote=Quote,entity=Name" --judge anthropic --max-judge 100 --md report.md
 # optional: create one row per result in a REVIEW table through its inbound webhook (the CLI cannot write cells)
 npx tsx tools/verify/cli.ts --table tbl_xxx --map ... --push-webhook "<review table's inbound webhook URL>"
-
 # no workspace attached? replay fixtures and synthetic pages:
 CLAY_MODE=replay VERIFY_FETCH=fake npx tsx tools/verify/cli.ts --input tools/verify/golden/rows.example.json --judge none
 ```
@@ -75,6 +60,37 @@ or an `ant auth` profile). `--judge none` runs the deterministic layer only. The
 live fetcher refuses loopback, private-range, and cloud-metadata hosts and
 checks every redirect hop; it does not read PDFs (a PDF citation fails V05 with
 the reason stated, for a human to read).
+
+## clay-burn (`tools/burn`) — the sampler behind the numbers in my note
+
+Clay already shows spend over time (usage graphs with per-interval breakdown,
+July 2026), attributes spend to workbooks, functions, and MCP users (June
+2026), warns on expensive runs, and — as of **August 17, 2026**, days before I
+wrote this — raises **Credit Spike Alerts** automatically. Enterprise adds hard
+spend limits. So this is not a gap-filler. It is a ~300-line CLI-side sampler I
+ran in a terminal during my first weekend so the note could quote my own
+numbers: it polls `clay credits`, estimates runway at the observed rate, flags
+intervals far above the median, and lists the tables that grew and the workflow
+runs whose reported totals overlap the interval. The one thing it adds that I
+did not find in the product is a forward runway estimate ("at this rate,
+exhausted in N hours / projected balance at cycle end") and a pre-run `plan`
+that refuses to say "fits" when either budget is unknown.
+
+```bash
+npx tsx tools/burn/cli.ts watch --every 5m --tables all --workflows all --alert-pct 20 --alert-hours 24
+npx tsx tools/burn/cli.ts report --window 6h --cycle-end 2026-09-01T00:00:00Z
+npx tsx tools/burn/cli.ts plan function:tbl_xxx --items 250   # exit 3 = exceeds; "unknown" is not "fits"
+```
+
+## Run the gates
+
+```bash
+npm install
+npm run typecheck && npm test          # 72 tests, no network, no keys
+```
+
+Clean-room TypeScript, strict `tsc`, `vitest`; runtime deps are `@anthropic-ai/sdk`
+and `zod` for the judge, nothing else.
 
 ## What is verified vs. inferred
 
@@ -87,9 +103,9 @@ the reason stated, for a human to read).
 - Inferred and marked as such in `fixtures/FIXTURES.md`: the item shape of
   `clay workflows runs list`. Re-record fixtures against a live workspace
   before trusting any number in them.
-- Known limits of the attribution: only the first 50 workflows and 50 runs per
-  sample are read; a run's total can land in a later sample than the balance
-  drop it caused; tables and columns outside Workflows are not visible here.
+- Known limits of the sampler's attribution: only the first 50 workflows and 50
+  runs per sample are read; a run's total can land in a later sample than the
+  balance drop it caused; tables and columns outside Workflows are not visible.
   The report says "covering X% of the interval's consumption," not "explains."
 
 ## What this is not
