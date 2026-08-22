@@ -1,0 +1,97 @@
+[
+  {
+    "id": "g01",
+    "entity": "Harbor Light Library Friends",
+    "entityDomain": "harborlightfriends.example",
+    "claim": "Harbor Light Library Friends raised $12,400 at its 2025 book sale.",
+    "found": true,
+    "sourceUrl": "https://harborlightfriends.example/news/2025-book-sale",
+    "quote": "the 2025 book sale raised $12,400 for the branch"
+  },
+  {
+    "id": "g02",
+    "entity": "Riverside Mutual Aid",
+    "claim": "",
+    "found": false,
+    "sourceUrl": null
+  },
+  {
+    "id": "g03",
+    "entity": "Riverside Mutual Aid",
+    "claim": "Riverside Mutual Aid serves 300 families weekly.",
+    "found": false,
+    "sourceUrl": null
+  },
+  {
+    "id": "g04",
+    "entity": "Riverside Mutual Aid",
+    "claim": "not found",
+    "found": false,
+    "sourceUrl": "https://riversidemutualaid.example/"
+  },
+  {
+    "id": "g05",
+    "entity": "Eastside Barbers Collective",
+    "claim": "Eastside Barbers Collective hosts monthly health screenings.",
+    "found": true,
+    "sourceUrl": ""
+  },
+  {
+    "id": "g06",
+    "entity": "Eastside Barbers Collective",
+    "claim": "Eastside Barbers Collective hosts monthly health screenings.",
+    "found": true,
+    "sourceUrl": "eastsidebarbers example/events"
+  },
+  {
+    "id": "g07",
+    "entity": "Eastside Barbers Collective",
+    "claim": "x",
+    "found": "maybe",
+    "sourceUrl": "https://eastsidebarbers.example/events"
+  },
+  {
+    "id": "g08",
+    "entity": "Northgate Community College",
+    "entityDomain": "northgate.example.edu",
+    "claim": "Northgate Community College enrolled 4,150 students in fall 2025.",
+    "found": true,
+    "sourceUrl": "https://localnews.example/"
+  },
+  {
+    "id": "g09",
+    "entity": "Harbor Light Library Friends",
+    "claim": "Harbor Light Library Friends has 220 members.",
+    "found": true,
+    "sourceUrl": "https://harborlightfriends.example/about-old"
+  },
+  {
+    "id": "g10",
+    "entity": "Harbor Light Library Friends",
+    "claim": "Harbor Light Library Friends raised $15,000 at its 2025 book sale.",
+    "found": true,
+    "sourceUrl": "https://harborlightfriends.example/news/2025-book-sale"
+  },
+  {
+    "id": "g11",
+    "entity": "Harbor Light Library Friends",
+    "claim": "Harbor Light Library Friends raised $12,400 at its 2025 book sale.",
+    "found": true,
+    "sourceUrl": "https://harborlightfriends.example/news/2025-book-sale",
+    "quote": "our record-breaking gala raised $12,400 for new computers"
+  },
+  {
+    "id": "g12",
+    "entity": "Pinecrest Tenants Union",
+    "claim": "Pinecrest Tenants Union won a rent freeze in 2025.",
+    "found": true,
+    "sourceUrl": "https://harborlightfriends.example/news/2025-book-sale"
+  },
+  {
+    "id": "g13",
+    "entity": "Northgate Community College",
+    "claim": "Northgate Community College enrolled 4,150 students, up 6%.",
+    "found": true,
+    "sourceUrl": "https://northgate.example.edu/news/fall-2025-enrollment"
+  }
+]

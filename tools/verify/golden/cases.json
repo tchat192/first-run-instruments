@@ -1,0 +1,203 @@
+{
+  "_comment": "Golden cases shared by rules.test.ts (TypeScript) and the codenode.py test. Pages live in pages.json. Every rule id has at least one pass and one fail. All entities, URLs and numbers are synthetic.",
+  "cases": [
+    {
+      "name": "clean supported claim",
+      "row": {
+        "id": "g01",
+        "entity": "Harbor Light Library Friends",
+        "entityDomain": "harborlightfriends.example",
+        "claim": "Harbor Light Library Friends raised $12,400 at its 2025 book sale.",
+        "found": true,
+        "sourceUrl": "https://harborlightfriends.example/news/2025-book-sale",
+        "quote": "the 2025 book sale raised $12,400 for the branch"
+      },
+      "expectOffline": [],
+      "expectPage": [],
+      "pageKey": "https://harborlightfriends.example/news/2025-book-sale"
+    },
+    {
+      "name": "clean not-found",
+      "row": {
+        "id": "g02",
+        "entity": "Riverside Mutual Aid",
+        "claim": "",
+        "found": false,
+        "sourceUrl": null
+      },
+      "expectOffline": [],
+      "notFoundOk": true
+    },
+    {
+      "name": "V02 fabrication under not-found (claim present)",
+      "row": {
+        "id": "g03",
+        "entity": "Riverside Mutual Aid",
+        "claim": "Riverside Mutual Aid serves 300 families weekly.",
+        "found": false,
+        "sourceUrl": null
+      },
+      "expectOffline": [
+        "V02"
+      ]
+    },
+    {
+      "name": "V02 fabrication under not-found (url present)",
+      "row": {
+        "id": "g04",
+        "entity": "Riverside Mutual Aid",
+        "claim": "not found",
+        "found": false,
+        "sourceUrl": "https://riversidemutualaid.example/"
+      },
+      "expectOffline": [
+        "V02"
+      ]
+    },
+    {
+      "name": "V03 found without url",
+      "row": {
+        "id": "g05",
+        "entity": "Eastside Barbers Collective",
+        "claim": "Eastside Barbers Collective hosts monthly health screenings.",
+        "found": true,
+        "sourceUrl": ""
+      },
+      "expectOffline": [
+        "V03"
+      ]
+    },
+    {
+      "name": "V04 malformed url",
+      "row": {
+        "id": "g06",
+        "entity": "Eastside Barbers Collective",
+        "claim": "Eastside Barbers Collective hosts monthly health screenings.",
+        "found": true,
+        "sourceUrl": "eastsidebarbers example/events"
+      },
+      "expectOffline": [
+        "V04"
+      ]
+    },
+    {
+      "name": "V01 schema: found not boolean",
+      "row": {
+        "id": "g07",
+        "entity": "Eastside Barbers Collective",
+        "claim": "x",
+        "found": "maybe",
+        "sourceUrl": "https://eastsidebarbers.example/events"
+      },
+      "expectOffline": [
+        "V01"
+      ]
+    },
+    {
+      "name": "V10 homepage for specific claim (warn) + V06 third-party host (warn); page is boilerplate → V08/V09",
+      "row": {
+        "id": "g08",
+        "entity": "Northgate Community College",
+        "entityDomain": "northgate.example.edu",
+        "claim": "Northgate Community College enrolled 4,150 students in fall 2025.",
+        "found": true,
+        "sourceUrl": "https://localnews.example/"
+      },
+      "expectOffline": [
+        "V06",
+        "V10"
+      ],
+      "expectPage": [
+        "V08",
+        "V09"
+      ],
+      "pageKey": "https://localnews.example/"
+    },
+    {
+      "name": "V05 dead url",
+      "row": {
+        "id": "g09",
+        "entity": "Harbor Light Library Friends",
+        "claim": "Harbor Light Library Friends has 220 members.",
+        "found": true,
+        "sourceUrl": "https://harborlightfriends.example/about-old"
+      },
+      "expectOffline": [],
+      "expectPage": [
+        "V05"
+      ],
+      "pageKey": "https://harborlightfriends.example/about-old"
+    },
+    {
+      "name": "V08 number not on page",
+      "row": {
+        "id": "g10",
+        "entity": "Harbor Light Library Friends",
+        "claim": "Harbor Light Library Friends raised $15,000 at its 2025 book sale.",
+        "found": true,
+        "sourceUrl": "https://harborlightfriends.example/news/2025-book-sale"
+      },
+      "expectOffline": [],
+      "expectPage": [
+        "V08"
+      ],
+      "pageKey": "https://harborlightfriends.example/news/2025-book-sale"
+    },
+    {
+      "name": "V07 quote not verbatim",
+      "row": {
+        "id": "g11",
+        "entity": "Harbor Light Library Friends",
+        "claim": "Harbor Light Library Friends raised $12,400 at its 2025 book sale.",
+        "found": true,
+        "sourceUrl": "https://harborlightfriends.example/news/2025-book-sale",
+        "quote": "our record-breaking gala raised $12,400 for new computers"
+      },
+      "expectOffline": [],
+      "expectPage": [
+        "V07"
+      ],
+      "pageKey": "https://harborlightfriends.example/news/2025-book-sale"
+    },
+    {
+      "name": "V09 entity not named on page",
+      "row": {
+        "id": "g12",
+        "entity": "Pinecrest Tenants Union",
+        "claim": "Pinecrest Tenants Union won a rent freeze in 2025.",
+        "found": true,
+        "sourceUrl": "https://harborlightfriends.example/news/2025-book-sale"
+      },
+      "expectOffline": [],
+      "expectPage": [
+        "V09"
+      ],
+      "pageKey": "https://harborlightfriends.example/news/2025-book-sale"
+    },
+    {
+      "name": "numbers with separators and percent normalize",
+      "row": {
+        "id": "g13",
+        "entity": "Northgate Community College",
+        "claim": "Northgate Community College enrolled 4,150 students, up 6%.",
+        "found": true,
+        "sourceUrl": "https://northgate.example.edu/news/fall-2025-enrollment"
+      },
+      "expectOffline": [],
+      "expectPage": [],
+      "pageKey": "https://northgate.example.edu/news/fall-2025-enrollment"
+    }
+  ],
+  "batchV11": {
+    "_comment": "6 distinct claims citing the same URL → V11 warn on each (threshold 5)",
+    "url": "https://localnews.example/roundup",
+    "claims": [
+      "A opened in 2021.",
+      "B has 40 staff.",
+      "C raised 9,000.",
+      "D moved to Elm St.",
+      "E hosts 3 events.",
+      "F closed in 2024."
+    ]
+  }
+}

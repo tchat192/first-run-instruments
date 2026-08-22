@@ -1,0 +1,1 @@
+{ "error": { "code": "auth_forbidden", "message": "API table sync is not enabled for this workspace" } }

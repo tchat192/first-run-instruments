@@ -1,0 +1,27 @@
+{
+  "name": "first-run-instruments",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Instruments I built during my first week in Clay: a credit burn forecaster/attributor and a citation verifier for Claygent output. Clean-room TypeScript, synthetic fixtures, no client code.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {},
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.1",
+    "tsx": "^4.23.12",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.120.0",
+    "zod": "^4.4.3"
+  }
+}

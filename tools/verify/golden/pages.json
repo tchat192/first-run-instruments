@@ -1,0 +1,19 @@
+{
+  "https://harborlightfriends.example/news/2025-book-sale": {
+    "status": 200,
+    "text": "Harbor Light Library Friends — News\nThe 2025 book sale raised $12,400 for the branch, our best result since 2019. Thanks to 61 volunteers. The Friends group meets the first Tuesday of each month."
+  },
+  "https://harborlightfriends.example/about-old": { "status": 404, "text": "" },
+  "https://northgate.example.edu/news/fall-2025-enrollment": {
+    "status": 200,
+    "text": "Northgate Community College\nFall 2025 enrollment: 4,150 students, up 6% from fall 2024. The college added evening sections in nursing and HVAC."
+  },
+  "https://localnews.example/": {
+    "status": 200,
+    "text": "Local News — Home\nTop stories · Weather · Sports · Subscribe\nCookie notice: we use cookies."
+  },
+  "https://localnews.example/roundup": {
+    "status": 200,
+    "text": "Community roundup: A opened in 2021. B has 40 staff. C raised 9,000. D moved to Elm St. E hosts 3 events. F closed in 2024."
+  }
+}
