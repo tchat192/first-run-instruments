@@ -11,11 +11,12 @@ If this file and either of those disagree, this file wins and the other is a bug
 ## What the verifier is for
 
 Claygent (Clay's AI research agent) returns a claim, usually with a source URL,
-sometimes with a quote and a confidence. Clay's own guidance teaches the
-discipline — require a citation, force a schema, give the agent a "not found"
-exit — but nothing ships that checks whether the citation actually supports the
-claim. This verifier is that second pass. It runs after research, before anyone
-acts on the row.
+sometimes with a quote and a confidence. Clay's Claygent guidance recommends
+asking for citations, forcing an output schema, and giving the agent an explicit
+"not found" answer; the platform does not guarantee any of those, and nothing in
+the product re-checks whether a cited page actually supports the claim. This
+verifier is that second pass. It runs after research, before anyone acts on the
+row. It is a learner's review routine, not a product feature.
 
 Two layers, in this order:
 
@@ -28,9 +29,10 @@ Two layers, in this order:
 
 ## Definitions
 
-- **Supported** — the page (or a document it links to in one hop) states the
-  claim's key facts: the entity, the action/attribute, and any numbers/dates,
-  within normal rounding.
+- **Supported** — the cited page itself states the claim's key facts: the
+  entity, the action/attribute, and any numbers/dates, within normal rounding.
+  Linked documents are not followed; if the evidence is one click away, the
+  citation should point at that page.
 - **Partial** — the page supports part of the claim (e.g., the entity and the
   event, but not the number) and contradicts nothing.
 - **Unsupported** — the page does not contain the claim's key facts. Absence
@@ -76,8 +78,12 @@ the claim says.
 `verdict` ∈ {supported, partial, unsupported, contradicted} · `supporting_span`
 (verbatim text from the page, ≤ 300 chars, or null) · `reasoning` (≤ 60 words)
 · `confidence` ∈ [0, 1]. A `supporting_span` that is not actually on the page is
-itself a V07-class failure and is checked deterministically after the judge
-answers.
+a V07 failure: it is checked deterministically after the judge answers, the
+judge's verdict is discarded, and the row is **rejected** with the judge output
+attached for a human.
+
+PDF citations are not fetched; a PDF source fails V05 with the reason stated,
+and a human reads it.
 
 ## Report
 

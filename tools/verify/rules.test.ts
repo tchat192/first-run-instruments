@@ -55,6 +55,15 @@ describe("helpers", () => {
   });
 });
 
+describe("V12 confidence vocabulary", () => {
+  it("warns when a vocabulary is configured and the value is outside it; silent otherwise", () => {
+    const row: ClaimRow = { id: "c", claim: "x", found: true, sourceUrl: "https://a.example/p", confidence: "very high" };
+    expect(runOfflineRules(row, { confidenceVocabulary: ["high", "medium", "low"] }).map((f) => f.ruleId)).toEqual(["V12"]);
+    expect(runOfflineRules({ ...row, confidence: "High" }, { confidenceVocabulary: ["high", "medium", "low"] })).toEqual([]);
+    expect(runOfflineRules(row)).toEqual([]);
+  });
+});
+
 describe("V11 batch duplicate citation", () => {
   it("warns every row when > threshold distinct claims cite one URL", () => {
     const rows: ClaimRow[] = golden.batchV11.claims.map((claim, i) => ({ id: `d${i}`, claim, found: true, sourceUrl: golden.batchV11.url }));

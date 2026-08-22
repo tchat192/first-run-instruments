@@ -7,7 +7,7 @@
  * those are facts the doctrine says a model must never decide alone.
  */
 
-export const JUDGE_PROMPT_VERSION = "2026-08-22.1";
+export const JUDGE_PROMPT_VERSION = "2026-08-22.2";
 
 /** Rule ids the judge is told about (for sync.test.ts). */
 export const JUDGE_RULE_REFERENCES = ["V05", "V07", "V08"] as const;
@@ -17,7 +17,7 @@ export const JUDGE_SYSTEM = `You verify whether a cited web page supports a rese
 You will be given: the entity the claim is about, the claim, the URL, and the visible text of the page at that URL (possibly truncated). Deterministic checks already confirmed the URL resolves (V05), any quoted text is on the page (V07), and the claim's numbers appear on the page (V08). Do not re-check those. Decide MEANING: does the page say what the claim says?
 
 Verdicts:
-- supported: the page states the claim's key facts (entity, action/attribute, numbers/dates within normal rounding), directly or in a document it clearly links to.
+- supported: the page itself states the claim's key facts (entity, action/attribute, numbers/dates within normal rounding). Linked documents do not count — only the text you were given.
 - partial: the page supports part of the claim and contradicts nothing.
 - unsupported: the page does not contain the claim's key facts. Absence of evidence is not contradiction.
 - contradicted: the page states something incompatible with the claim.

@@ -17,7 +17,8 @@ export interface LedgerRecord {
   /** ISO-8601 timestamp of the sample. */
   ts: string;
   balance: number;
-  actionExecutionBalance: number;
+  /** null when the workspace does not report an action-execution balance (the field is optional on Clay's side). */
+  actionExecutionBalance: number | null;
   /** Optional snapshot of table row counts at sample time (heuristic attribution). */
   tables?: ReadonlyArray<{ id: string; name?: string; rowCount: number }>;
   /**
@@ -74,7 +75,10 @@ export function intervals(records: ReadonlyArray<LedgerRecord>, budget: Budget):
     const b = s[i]!;
     const hours = (tsMs(b) - tsMs(a)) / HOUR_MS;
     if (hours <= 0) continue;
-    const delta = a[budget] - b[budget];
+    const av = a[budget];
+    const bv = b[budget];
+    if (av === null || bv === null) continue; // budget not reported on one side: no interval
+    const delta = av - bv;
     if (delta < 0) continue; // refill or reset: skip, do not count as burn
     out.push({ startTs: a.ts, endTs: b.ts, hours, consumed: delta, ratePerHour: delta / hours });
   }
@@ -106,7 +110,10 @@ export function median(xs: ReadonlyArray<number>): number | null {
 
 export interface Forecast {
   budget: Budget;
-  current: number;
+  /** number of samples in the ledger (0 = nothing sampled yet). */
+  samples: number;
+  /** null when the workspace does not report this budget (or nothing sampled yet). */
+  current: number | null;
   ratePerHour: number | null;
   /** Hours until the budget hits zero at the trailing rate; null if rate is 0/unknown. */
   hoursToZero: number | null;
@@ -118,18 +125,18 @@ export interface Forecast {
 export function forecast(records: ReadonlyArray<LedgerRecord>, budget: Budget, opts: { windowMs?: number; cycleEnd?: string; now?: string } = {}): Forecast {
   const s = sortLedger(records);
   const last = s[s.length - 1];
-  const current = last ? last[budget] : 0;
+  const current: number | null = last ? last[budget] : null;
   const nowMs = opts.now ? Date.parse(opts.now) : last ? tsMs(last) : Date.now();
-  const rate = burnRate(s, budget, opts.windowMs ?? 6 * HOUR_MS, nowMs);
-  const hoursToZero = rate && rate > 0 ? current / rate : null;
+  const rate = current === null ? null : burnRate(s, budget, opts.windowMs ?? 6 * HOUR_MS, nowMs);
+  const hoursToZero = rate && rate > 0 && current !== null ? current / rate : null;
   let projectedAtCycleEnd: number | null = null;
-  if (opts.cycleEnd && rate !== null) {
+  if (opts.cycleEnd && rate !== null && current !== null) {
     const endMs = Date.parse(opts.cycleEnd);
     if (Number.isFinite(endMs)) projectedAtCycleEnd = Math.max(0, current - rate * ((endMs - nowMs) / HOUR_MS));
   }
   const n = s.length;
   const confidence: Forecast["confidence"] = n < 3 ? "insufficient" : n < 6 ? "low" : "ok";
-  return { budget, current, ratePerHour: rate, hoursToZero, projectedAtCycleEnd, confidence };
+  return { budget, samples: n, current, ratePerHour: rate, hoursToZero, projectedAtCycleEnd, confidence };
 }
 
 /** Intervals whose rate exceeds `factor` × the median rate of all intervals (needs ≥ 4 intervals). */
@@ -167,7 +174,12 @@ export function workflowsActiveAt(b: LedgerRecord | undefined): Spike["activeWor
   return [...agg.values()].sort((x, y) => y.dataCreditsUsed - x.dataCreditsUsed);
 }
 
-/** Share of an interval's consumption explained by exact workflow totals (0–1, or null when no runs). */
+/**
+ * Share of an interval's consumption covered by the reported totals of workflow
+ * runs that overlap it (0–1, or null when no runs). "Covered", not "explained":
+ * a run's total may land in a later sample, and tables/columns outside
+ * Workflows are not visible here at all.
+ */
 export function explainedShare(spike: Spike): number | null {
   const wf = spike.activeWorkflows.reduce((acc, w) => acc + w.dataCreditsUsed, 0);
   if (spike.activeWorkflows.length === 0) return null;
@@ -198,35 +210,52 @@ export function tablesActiveBetween(a: LedgerRecord | undefined, b: LedgerRecord
 export interface PlanInput {
   items: number;
   estimatedCreditCost?: { perRun?: number; actionExecution?: number } | undefined;
-  credits: { balance: number; actionExecutionBalance: number };
+  /** `actionExecutionBalance` is optional on Clay's side; when absent that budget is unknown, not zero. */
+  credits: { balance: number; actionExecutionBalance?: number | null | undefined };
+}
+export interface PlanSide {
+  perItem: number | null;
+  total: number | null;
+  balance: number | null;
+  pctOfBalance: number | null;
+  fits: boolean | null;
 }
 export interface Plan {
   items: number;
   estimateKnown: boolean;
-  dataCredits: { perItem: number | null; total: number | null; balance: number; pctOfBalance: number | null; fits: boolean | null };
-  actionExecutions: { perItem: number | null; total: number | null; balance: number; pctOfBalance: number | null; fits: boolean | null };
+  /** true only when BOTH per-item estimates and BOTH balances are known. */
+  fullyKnown: boolean;
+  dataCredits: PlanSide;
+  actionExecutions: PlanSide;
+  /** "fits" is only ever returned when fullyKnown; a single known side can still say "exceeds". */
   verdict: "fits" | "exceeds" | "unknown";
 }
 export function plan(input: PlanInput): Plan {
   if (!Number.isFinite(input.items) || input.items <= 0) throw new Error("burn/plan: items must be a positive number");
   const est = input.estimatedCreditCost;
-  const side = (perItem: number | undefined, balance: number) => {
-    if (perItem === undefined || !Number.isFinite(perItem)) return { perItem: null, total: null, balance, pctOfBalance: null, fits: null };
+  const side = (perItem: number | undefined, balance: number | null | undefined): PlanSide => {
+    const bal = typeof balance === "number" && Number.isFinite(balance) ? balance : null;
+    if (perItem === undefined || !Number.isFinite(perItem)) return { perItem: null, total: null, balance: bal, pctOfBalance: null, fits: null };
     const total = perItem * input.items;
-    const pct = balance > 0 ? (total / balance) * 100 : null;
-    return { perItem, total, balance, pctOfBalance: pct, fits: total <= balance };
+    if (bal === null) return { perItem, total, balance: null, pctOfBalance: null, fits: null };
+    const pct = bal > 0 ? (total / bal) * 100 : null;
+    return { perItem, total, balance: bal, pctOfBalance: pct, fits: total <= bal };
   };
   const dataCredits = side(est?.perRun, input.credits.balance);
   const actionExecutions = side(est?.actionExecution, input.credits.actionExecutionBalance);
   const estimateKnown = dataCredits.perItem !== null || actionExecutions.perItem !== null;
+  const fullyKnown = dataCredits.fits !== null && actionExecutions.fits !== null;
   let verdict: Plan["verdict"] = "unknown";
-  if (estimateKnown) verdict = dataCredits.fits === false || actionExecutions.fits === false ? "exceeds" : "fits";
-  return { items: input.items, estimateKnown, dataCredits, actionExecutions, verdict };
+  if (dataCredits.fits === false || actionExecutions.fits === false) verdict = "exceeds"; // one known side already exceeds
+  else if (fullyKnown) verdict = "fits"; // never "fits" on partial knowledge
+  return { items: input.items, estimateKnown, fullyKnown, dataCredits, actionExecutions, verdict };
 }
 
 /** Human-readable one-liner for a forecast. */
 export function describeForecast(f: Forecast): string {
   const name = f.budget === "balance" ? "data credits" : "action executions";
+  if (f.samples === 0) return `${name}: no samples yet; not enough samples to measure a rate (${f.confidence}).`;
+  if (f.current === null) return `${name}: not reported by this workspace.`;
   if (f.ratePerHour === null) return `${name}: ${f.current} remaining; not enough samples to measure a rate (${f.confidence}).`;
   const rate = f.ratePerHour.toFixed(1);
   const ttz = f.hoursToZero === null ? "no measurable burn" : f.hoursToZero > 48 ? `${(f.hoursToZero / 24).toFixed(1)} days to zero` : `${f.hoursToZero.toFixed(1)} hours to zero`;

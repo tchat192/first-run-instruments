@@ -9,7 +9,7 @@
  *   --model claude-opus-5        (judge model)
  *   --max-judge N                (cap model calls)
  *   --out report.json --md report.md
- *   --push-webhook URL           (POST each result row to a Clay table's inbound webhook — write-back without write access)
+ *   --push-webhook URL           (create one row per result in a REVIEW table via its inbound webhook; exit 5 if any POST fails)
  *   --confidence-vocab high,medium,low
  *
  * Env: CLAY_MODE=replay reads `clay` fixtures; VERIFY_FETCH=fake uses ./golden/pages.json.
@@ -175,16 +175,21 @@ export async function main(argv: string[]): Promise<number> {
     else process.stdout.write(`claygent-verify: ${summary.rows} rows → supported ${summary.byStatus.supported}, rejected ${summary.byStatus.rejected}, not-found-ok ${summary.byStatus.not_found_ok}, unjudged ${summary.byStatus.unjudged} (${summary.judgeCalls} judge calls)\n`);
 
     if (values["push-webhook"]) {
+      // This creates rows in a REVIEW table through its inbound webhook source. It is not a
+      // write-back to the source table — the CLI/API cannot write cells (see README).
       let ok = 0;
+      const failed: string[] = [];
       for (const r of results) {
         try {
           const res = await fetch(values["push-webhook"], { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: r.id, status: r.status, findings: r.findings.map((f) => `${f.ruleId} ${f.severity}: ${f.message}`).join(" | "), judge_verdict: r.judged?.verdict ?? null, judge_reasoning: r.judged?.reasoning ?? null }) });
           if (res.ok) ok++;
-        } catch {
-          /* counted below */
+          else failed.push(`${r.id} (HTTP ${res.status})`);
+        } catch (e) {
+          failed.push(`${r.id} (${(e as Error).message})`);
         }
       }
-      process.stderr.write(`claygent-verify: pushed ${ok}/${results.length} rows to webhook\n`);
+      process.stderr.write(`claygent-verify: created ${ok}/${results.length} review rows via webhook${failed.length ? `; failed: ${failed.slice(0, 10).join(", ")}${failed.length > 10 ? ", …" : ""}` : ""}\n`);
+      if (failed.length) return 5;
     }
     return 0;
   } catch (e) {

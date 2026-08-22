@@ -108,15 +108,17 @@ async function verifyRow(row: ClaimRow, dupFinding: Finding | undefined, ruleOpt
     findings.push({ ruleId: "V05", severity: "warn", message: `judge unavailable: ${(e as Error).message}` });
     return { id: row.id, status: "unjudged", findings, page: pageMeta };
   }
-  // Post-check: the span the judge quotes must really be on the page (the doctrine's V07-class rule).
+  // Post-check: the span the judge quotes must really be on the page. The doctrine
+  // classes a fabricated span as a V07 failure, so the judge's answer is rejected,
+  // not softened — the row goes back to a human with the judge output attached.
   let spanMismatch = false;
   let status: FinalStatus = judged.verdict;
   if (judged.supporting_span && judged.supporting_span.trim().length > 0) {
     const cov = quoteCoverage(judged.supporting_span, page.text);
     if (cov < 0.9) {
       spanMismatch = true;
-      if (status === "supported") status = "partial";
-      findings.push({ ruleId: "V07", severity: "warn", message: `judge's supporting_span not found verbatim on page (coverage ${(cov * 100).toFixed(0)}%) — demoted` });
+      status = "rejected";
+      findings.push({ ruleId: "V07", severity: "fail", message: `judge's supporting_span not found verbatim on page (coverage ${(cov * 100).toFixed(0)}%) — judge output rejected` });
     }
   }
   return { id: row.id, status, findings, page: pageMeta, judged, spanMismatch };

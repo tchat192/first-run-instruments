@@ -12,9 +12,16 @@ python3 (see __main__ below), which is what the repo's tests do.
 
 Rules implemented here (ids match rules.ts and doctrine.md): V01 schema_valid,
 V02 not_found_floor, V03 url_present_when_found, V04 url_wellformed, V10
-homepage_for_specific_claim, and — when `page_text` is supplied by an upstream
-node — V07 quote_verbatim and V08 numbers_present. V05/V06/V09/V11/V12 stay in
-the TypeScript runner (network, batch, or config dependent).
+homepage_for_specific_claim, and — when an upstream node supplies `page_text`
+(and optionally `page_status`) — V05 url_resolves (empty/failed fetch), V07
+quote_verbatim, V08 numbers_present. V06/V09/V11/V12 stay in the TypeScript
+runner (batch or config dependent).
+
+This gate FAILS CLOSED: a `found=true` row whose page could not be fetched
+(`page_text` supplied but empty, or `page_status` >= 400 / null) fails V05. If no
+upstream node supplies `page_text` at all, the output says `page_checked=false`
+and `needs_page_check=true` — "passed" then only means the offline rules passed,
+and the TypeScript runner must do the page checks.
 """
 
 import json
@@ -95,6 +102,9 @@ def check(row):
         v = row.get(k)
         if v is not None and not isinstance(v, str):
             bad.append(f"{k} must be string|null")
+    c = row.get("confidence")
+    if c is not None and (isinstance(c, bool) or not isinstance(c, (str, int, float))):
+        bad.append("confidence must be string|number|null")
     if bad:
         findings.append({"ruleId": "V01", "severity": "fail", "message": "; ".join(bad)})
 
@@ -129,26 +139,42 @@ def check(row):
     if parsed is not None and claim and re.search(r"\d", claim) and parsed.path in ("", "/") and not parsed.query and not parsed.fragment:
         findings.append({"ruleId": "V10", "severity": "warn", "message": "homepage cited for a claim with numbers/dates"})
 
-    # V07 / V08 only when page text is supplied
-    if isinstance(page, str) and page.strip():
-        if quote and str(quote).strip():
-            cov = _quote_coverage(str(quote), page)
-            if cov < 0.9:
-                findings.append({"ruleId": "V07", "severity": "fail", "message": f"quote not found verbatim on page (best contiguous coverage {int(cov*100)}%)"})
-        if claim:
-            missing = [n for n in _numeric_tokens(claim) if not _number_on_page(n, page)]
-            if missing:
-                findings.append({"ruleId": "V08", "severity": "fail", "message": "numbers in claim not on page: " + ", ".join(missing)})
+    # Page-dependent rules. The gate fails closed: if the upstream node supplied a page
+    # (key present) but it is empty or the fetch failed, a found=true row fails V05.
+    page_supplied = ("page_text" in row) or ("page_status" in row)
+    page_status = row.get("page_status")
+    page_checked = False
+    if found is True and parsed is not None and page_supplied:
+        page_checked = True
+        fetch_failed = (page_status is None and "page_status" in row) or (isinstance(page_status, (int, float)) and page_status >= 400)
+        if fetch_failed or not (isinstance(page, str) and page.strip()):
+            reason = f"HTTP {int(page_status)}" if isinstance(page_status, (int, float)) and page_status >= 400 else "page not fetched / empty body"
+            findings.append({"ruleId": "V05", "severity": "fail", "message": reason})
+        else:
+            if quote and str(quote).strip():
+                cov = _quote_coverage(str(quote), page)
+                if cov < 0.9:
+                    findings.append({"ruleId": "V07", "severity": "fail", "message": f"quote not found verbatim on page (best contiguous coverage {int(cov*100)}%)"})
+            if claim:
+                missing = [n for n in _numeric_tokens(claim) if not _number_on_page(n, page)]
+                if missing:
+                    findings.append({"ruleId": "V08", "severity": "fail", "message": "numbers in claim not on page: " + ", ".join(missing)})
 
     passed = not any(f["severity"] == "fail" for f in findings)
-    return {"passed": passed, "findings": findings, "not_found_ok": (found is False and passed)}
+    return {
+        "passed": passed,
+        "findings": findings,
+        "not_found_ok": (found is False and passed),
+        "page_checked": page_checked,
+        "needs_page_check": (found is True and parsed is not None and not page_supplied),
+    }
 
 
 def handler(context):
     """Clay Workflow code-node entry point."""
     row = context.get_input() or {}
     if not isinstance(row, dict):
-        return {"passed": False, "findings": [{"ruleId": "V01", "severity": "fail", "message": "input is not an object"}], "not_found_ok": False}
+        return {"passed": False, "findings": [{"ruleId": "V01", "severity": "fail", "message": "input is not an object"}], "not_found_ok": False, "page_checked": False, "needs_page_check": False}
     return check(row)
 
 

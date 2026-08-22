@@ -165,10 +165,10 @@ function spawnClay<T>(args: ReadonlyArray<string>, opts: ClayCliOptions): Promis
 
 /* ── Typed wrappers for the commands the tools use ────────────────────── */
 
-/** `clay credits` -> the two budgets (data credits vs. action executions). */
+/** `clay credits` -> the two budgets (data credits vs. action executions). `actionExecutionBalance` is optional on Clay's side. */
 export interface ClayCredits {
   balance: number;
-  actionExecutionBalance: number;
+  actionExecutionBalance?: number;
   [k: string]: unknown;
 }
 export const getCredits = (o?: ClayCliOptions) => runClay<ClayCredits>(["credits"], o);

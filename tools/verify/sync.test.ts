@@ -53,19 +53,49 @@ describe("rules.ts ↔ codenode.py on shared golden cases", () => {
   const golden = JSON.parse(readFileSync(path.join(here, "golden", "cases.json"), "utf8")) as { cases: Array<{ name: string; row: ClaimRow; pageKey?: string }> };
   const pages = JSON.parse(readFileSync(path.join(here, "golden", "pages.json"), "utf8")) as Record<string, PageInfo>;
   const OFFLINE_IN_PY = new Set(["V01", "V02", "V03", "V04", "V10"]);
-  const PAGE_IN_PY = new Set(["V07", "V08"]);
+  const PAGE_IN_PY = new Set(["V05", "V07", "V08"]);
 
-  it("python port agrees with TypeScript on every golden case it covers", () => {
-    const inputs = golden.cases.map((c) => ({ ...c.row, page_text: c.pageKey && pages[c.pageKey] && pages[c.pageKey]!.status === 200 ? pages[c.pageKey]!.text : null }));
+  it("python port agrees with TypeScript on every golden case it covers (page supplied when the case has one)", () => {
+    const inputs = golden.cases.map((c) => {
+      const p = c.pageKey ? (pages[c.pageKey] ?? { status: 404, text: "" }) : null;
+      return p ? { ...c.row, page_text: p.text, page_status: p.status } : { ...c.row };
+    });
     const out = execFileSync("python3", [path.join(here, "codenode.py")], { input: JSON.stringify(inputs), encoding: "utf8" });
-    const py = JSON.parse(out) as Array<{ passed: boolean; findings: Array<{ ruleId: string; severity: string }>; not_found_ok: boolean }>;
+    const py = JSON.parse(out) as Array<{ passed: boolean; findings: Array<{ ruleId: string; severity: string }>; not_found_ok: boolean; page_checked: boolean; needs_page_check: boolean }>;
     expect(py.length).toBe(golden.cases.length);
     golden.cases.forEach((c, i) => {
       const tsOffline = runOfflineRules(c.row).map((f) => f.ruleId).filter((id) => OFFLINE_IN_PY.has(id)).sort();
-      const page = c.pageKey ? (pages[c.pageKey] ?? null) : null;
-      const tsPage = page && page.status === 200 ? runPageRules(c.row, page).map((f) => f.ruleId).filter((id) => PAGE_IN_PY.has(id)).sort() : [];
+      const page = c.pageKey ? (pages[c.pageKey] ?? { status: 404, text: "" }) : null;
+      const offlinePassed = !runOfflineRules(c.row).some((f) => f.severity === "fail");
+      const tsPage = page && offlinePassed && c.row.found === true ? runPageRules(c.row, page).map((f) => f.ruleId).filter((id) => PAGE_IN_PY.has(id)).sort() : [];
       const pyIds = py[i]!.findings.map((f) => f.ruleId).sort();
       expect(pyIds, c.name).toEqual([...tsOffline, ...tsPage].sort());
     });
+  });
+
+  it("python gate fails closed: found=true with an empty supplied page fails V05; no page supplied → needs_page_check", () => {
+    const base = { id: "x", entity: "Harbor Light Library Friends", claim: "raised $12,400", found: true, sourceUrl: "https://harborlightfriends.example/news/2025-book-sale" };
+    const out = execFileSync("python3", [path.join(here, "codenode.py")], {
+      input: JSON.stringify([{ ...base, page_text: "" }, { ...base, page_text: "x", page_status: 404 }, { ...base, page_text: null, page_status: null }, { ...base }]),
+      encoding: "utf8",
+    });
+    const py = JSON.parse(out) as Array<{ passed: boolean; findings: Array<{ ruleId: string }>; page_checked: boolean; needs_page_check: boolean }>;
+    expect(py[0]!.passed).toBe(false);
+    expect(py[0]!.findings.map((f) => f.ruleId)).toEqual(["V05"]);
+    expect(py[1]!.findings.map((f) => f.ruleId)).toEqual(["V05"]);
+    expect(py[2]!.findings.map((f) => f.ruleId)).toEqual(["V05"]);
+    expect(py[3]!.passed).toBe(true);
+    expect(py[3]!.page_checked).toBe(false);
+    expect(py[3]!.needs_page_check).toBe(true);
+  });
+
+  it("every rule id has at least one failing golden case (V11/V12 are covered by dedicated tests)", () => {
+    const covered = new Set<string>();
+    for (const c of golden.cases) for (const id of [...(c as { expectOffline?: string[] }).expectOffline ?? [], ...(c as { expectPage?: string[] }).expectPage ?? []]) covered.add(id);
+    const rulesTest = readFileSync(path.join(here, "rules.test.ts"), "utf8");
+    for (const id of RULE_IDS) {
+      if (id === "V11" || id === "V12") expect(rulesTest, `${id} needs a dedicated test`).toContain(id);
+      else expect(covered.has(id), `${id} has no failing golden case`).toBe(true);
+    }
   });
 });

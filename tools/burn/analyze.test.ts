@@ -95,6 +95,28 @@ describe("plan", () => {
     expect(p.estimateKnown).toBe(false);
     expect(p.verdict).toBe("unknown");
   });
+  it("one side known and fitting is still 'unknown' — never 'fits' on partial knowledge", () => {
+    const p = plan({ items: 10, estimatedCreditCost: { perRun: 1 }, credits: { balance: 100, actionExecutionBalance: 0 } });
+    expect(p.fullyKnown).toBe(false);
+    expect(p.verdict).toBe("unknown");
+  });
+  it("one side known and exceeding is 'exceeds' even when the other is unknown", () => {
+    const p = plan({ items: 10, estimatedCreditCost: { perRun: 50 }, credits: { balance: 100 } });
+    expect(p.verdict).toBe("exceeds");
+  });
+  it("missing actionExecutionBalance → that side is unknown, not zero", () => {
+    const p = plan({ items: 10, estimatedCreditCost: { perRun: 1, actionExecution: 1 }, credits: { balance: 100 } });
+    expect(p.actionExecutions.balance).toBeNull();
+    expect(p.actionExecutions.fits).toBeNull();
+    expect(p.verdict).toBe("unknown");
+  });
+  it("ledger with a null action balance reports it as not reported, without crashing", () => {
+    const L: LedgerRecord[] = [{ ts: at(0), balance: 100, actionExecutionBalance: null }, { ts: at(1), balance: 90, actionExecutionBalance: null }];
+    const f = forecast(L, "actionExecutionBalance");
+    expect(f.current).toBeNull();
+    expect(describeForecast(f)).toMatch(/not reported/);
+    expect(burnRate(L, "balance", 24 * 3_600_000)).toBeCloseTo(10, 5);
+  });
   it("median helper", () => {
     expect(median([])).toBeNull();
     expect(median([3, 1, 2])).toBe(2);

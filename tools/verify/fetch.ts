@@ -40,6 +40,29 @@ export function htmlToText(html: string): string {
   return s.replace(/[ \t\r\f\v]+/g, " ").replace(/\s*\n\s*/g, "\n").trim();
 }
 
+/**
+ * Hosts a verifier must never fetch: loopback, link-local (incl. cloud metadata),
+ * RFC-1918 / ULA private ranges, and local-only names. Cited sources are public
+ * web pages; anything else is a misconfiguration or an attack on the runner.
+ * (DNS rebinding is not defended here — run the live fetcher from a box with
+ * nothing private on its network if that matters to you.)
+ */
+export function isBlockedHost(hostname: string): boolean {
+  const h = hostname.toLowerCase().replace(/\.$/, "");
+  if (h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h.endsWith(".internal") || h === "metadata.google.internal") return true;
+  const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h);
+  if (v4) {
+    const [a, b] = [Number(v4[1]), Number(v4[2])];
+    if (a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || a >= 224) return true;
+    return false;
+  }
+  const v6 = h.replace(/^\[|\]$/g, "");
+  if (v6.includes(":")) {
+    if (v6 === "::1" || v6 === "::" || /^fe[89ab]/i.test(v6) || /^f[cd]/i.test(v6) || v6.startsWith("::ffff:")) return true;
+  }
+  return false;
+}
+
 export class LiveFetcher implements Fetcher {
   private readonly timeoutMs: number;
   private readonly maxBytes: number;
@@ -59,13 +82,36 @@ export class LiveFetcher implements Fetcher {
     return info;
   }
   private async fetchOnce(url: string): Promise<PageInfo> {
+    let parsed: URL;
+    try {
+      parsed = new URL(url);
+    } catch {
+      return { status: null, text: "", error: "malformed url" };
+    }
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return { status: null, text: "", error: "non-http(s) url" };
+    if (isBlockedHost(parsed.hostname)) return { status: null, text: "", error: "blocked host (private/loopback/metadata)" };
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), this.timeoutMs);
     try {
-      const res = await fetch(url, { redirect: "follow", signal: ctrl.signal, headers: { "user-agent": this.ua, accept: "text/html,application/xhtml+xml,text/plain,application/pdf;q=0.5,*/*;q=0.1" } });
+      // Follow redirects manually so every hop is checked against the blocklist.
+      let current = parsed;
+      let res: Response | null = null;
+      for (let hop = 0; hop < 5; hop++) {
+        res = await fetch(current, { redirect: "manual", signal: ctrl.signal, headers: { "user-agent": this.ua, accept: "text/html,application/xhtml+xml,text/plain;q=0.8,*/*;q=0.1" } });
+        if (res.status >= 300 && res.status < 400) {
+          const loc = res.headers.get("location");
+          if (!loc) break;
+          const next = new URL(loc, current);
+          if ((next.protocol !== "http:" && next.protocol !== "https:") || isBlockedHost(next.hostname)) return { status: null, text: "", error: "redirect to blocked host" };
+          current = next;
+          continue;
+        }
+        break;
+      }
+      if (!res) return { status: null, text: "", error: "no response" };
       const ct = res.headers.get("content-type") ?? "";
       if (!res.ok) return { status: res.status, text: "" };
-      if (/pdf/i.test(ct)) return { status: res.status, text: "", error: "pdf body not extracted" };
+      if (/pdf/i.test(ct)) return { status: res.status, text: "", error: "pdf not supported: page rules cannot run on this citation" };
       const buf = await res.arrayBuffer();
       const bytes = buf.byteLength > this.maxBytes ? buf.slice(0, this.maxBytes) : buf;
       const raw = new TextDecoder("utf-8", { fatal: false }).decode(bytes);

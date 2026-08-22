@@ -47,7 +47,7 @@ export async function readLedger(file: string): Promise<LedgerRecord[]> {
     if (!line.trim()) continue;
     try {
       const r = JSON.parse(line) as LedgerRecord;
-      if (typeof r.ts === "string" && typeof r.balance === "number" && typeof r.actionExecutionBalance === "number") out.push(r);
+      if (typeof r.ts === "string" && typeof r.balance === "number" && (typeof r.actionExecutionBalance === "number" || r.actionExecutionBalance === null)) out.push(r);
       else process.stderr.write(`clay-burn: skipping malformed ledger line ${i + 1}\n`);
     } catch {
       process.stderr.write(`clay-burn: skipping unparsable ledger line ${i + 1}\n`);
@@ -65,14 +65,18 @@ export async function appendLedger(file: string, rec: LedgerRecord): Promise<voi
 
 export async function takeSample(opts: { tables?: string | undefined; workflows?: string | undefined; since?: string | undefined; note?: string | undefined; clay?: ClayCliOptions }): Promise<LedgerRecord> {
   const credits = await getCredits(opts.clay);
-  const rec: LedgerRecord = { ts: new Date().toISOString(), balance: credits.balance, actionExecutionBalance: credits.actionExecutionBalance };
+  const rec: LedgerRecord = { ts: new Date().toISOString(), balance: credits.balance, actionExecutionBalance: typeof credits.actionExecutionBalance === "number" ? credits.actionExecutionBalance : null };
   if (opts.note) rec.note = opts.note;
   if (opts.workflows) {
-    // Exact attribution: runs created since the previous sample, with Clay's own per-run credit totals.
+    // Reported per-run totals for runs created since the previous sample. Caveats: the `runs list` item shape is
+    // inferred (see fixtures/FIXTURES.md); only the first 50 workflows and 50 runs are read per sample; a run's
+    // total can land in a later sample than the balance drop it caused. This covers Workflows only — tables and
+    // columns outside Workflows do not appear here.
     let wfIds: Array<{ id: string; name?: string }>;
     if (opts.workflows === "all") {
       const { data } = await runClay<{ data: Array<{ id: string; name?: string }> }>(["workflows", "list", "--limit", "50"], opts.clay);
       wfIds = data.map((w) => (w.name !== undefined ? { id: w.id, name: w.name } : { id: w.id }));
+      if (data.length >= 50) process.stderr.write("clay-burn: reading the first 50 workflows only; pass --workflows id,id to choose\n");
     } else wfIds = opts.workflows.split(",").map((s) => s.trim()).filter(Boolean).map((id) => ({ id }));
     const sinceMs = opts.since ? Date.parse(opts.since) : Number.NEGATIVE_INFINITY;
     const runs: WorkflowRunCost[] = [];
@@ -154,7 +158,7 @@ export function renderReport(r: Report): string {
       const tables = s.activeTables.length ? `tables that grew: ${s.activeTables.map((t) => `${t.name ?? t.id} (+${t.rowsAdded} rows)`).join(", ")}` : "no table snapshot";
       const share = explainedShare(s);
       const wfs = s.activeWorkflows.length
-        ? `workflows (exact): ${s.activeWorkflows.map((w) => `${w.workflowName ?? w.workflowId} ${w.dataCreditsUsed} credits / ${w.actionCreditsUsed} actions over ${w.runs} run${w.runs === 1 ? "" : "s"}`).join(", ")}${share !== null ? ` — explains ${(share * 100).toFixed(0)}% of the interval` : ""}`
+        ? `workflow runs overlapping the interval (reported totals): ${s.activeWorkflows.map((w) => `${w.workflowName ?? w.workflowId} ${w.dataCreditsUsed} credits / ${w.actionCreditsUsed} actions over ${w.runs} run${w.runs === 1 ? "" : "s"}`).join(", ")}${share !== null ? ` — covering ${(share * 100).toFixed(0)}% of the interval's consumption` : ""}`
         : "no workflow runs recorded";
       lines.push(`    ${s.startTs} → ${s.endTs}: ${s.consumed} credits in ${s.hours.toFixed(2)}h (${s.factor.toFixed(1)}× median) — ${wfs}; ${tables}`);
     }
@@ -172,9 +176,10 @@ export function evaluateAlerts(ledger: LedgerRecord[], r: Report, th: AlertThres
   const first = ledger[0];
   for (const f of r.forecasts) {
     const name = f.budget === "balance" ? "data credits" : "action executions";
-    if (th.pct !== undefined && first && first[f.budget] > 0) {
-      const pct = (f.current / first[f.budget]) * 100;
-      if (pct < th.pct) alerts.push(`LOW ${name}: ${f.current} left (${pct.toFixed(0)}% of ${first[f.budget]} at first sample)`);
+    const firstVal = first ? first[f.budget] : null;
+    if (th.pct !== undefined && firstVal !== null && firstVal > 0 && f.current !== null) {
+      const pct = (f.current / firstVal) * 100;
+      if (pct < th.pct) alerts.push(`LOW ${name}: ${f.current} left (${pct.toFixed(0)}% of ${firstVal} at first sample)`);
     }
     if (th.hours !== undefined && f.hoursToZero !== null && f.hoursToZero < th.hours) {
       alerts.push(`RUNWAY ${name}: ${f.hoursToZero.toFixed(1)}h to zero at ${f.ratePerHour?.toFixed(1)}/h`);
@@ -292,6 +297,7 @@ export async function main(argv: string[]): Promise<number> {
         const p = plan({ items, estimatedCreditCost: routine.estimatedCreditCost, credits });
         process.stdout.write(JSON.stringify(p, null, 2) + "\n");
         if (!p.estimateKnown) process.stderr.write("clay-burn: Clay returned no estimatedCreditCost for this routine; size it with a 1-item test run first.\n");
+        else if (!p.fullyKnown && p.verdict === "unknown") process.stderr.write("clay-burn: one budget (estimate or balance) is unknown — the run is not confirmed to fit; size it with a 1-item test run first.\n");
         return p.verdict === "exceeds" ? 3 : 0;
       }
       default:

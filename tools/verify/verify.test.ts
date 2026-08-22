@@ -55,12 +55,14 @@ describe("verifyBatch end-to-end (fake fetcher + fake judge)", () => {
     expect(results[0]!.findings.some((f) => f.severity === "fail")).toBe(false);
   });
 
-  it("judge's fabricated supporting_span demotes supported → partial and flags spanMismatch", async () => {
+  it("judge's fabricated supporting_span rejects the judge output (V07 fail) and flags spanMismatch", async () => {
     const fetcher = new FakeFetcher(pages);
     const judge = new FakeJudge([{ claimIncludes: "$12,400", answer: { verdict: "supported", supporting_span: "a sentence that is not on the page at all", reasoning: "x", confidence: 0.9 } }]);
     const { results } = await verifyBatch([rows.find((r) => r.id === "g01")!], { fetcher, judge });
-    expect(results[0]!.status).toBe("partial");
+    expect(results[0]!.status).toBe("rejected");
     expect(results[0]!.spanMismatch).toBe(true);
+    expect(results[0]!.judged?.verdict).toBe("supported"); // kept for the human reviewer
+    expect(results[0]!.findings.some((f) => f.ruleId === "V07" && f.severity === "fail")).toBe(true);
   });
 
   it("maxJudge caps model calls; overflow rows are unjudged, not rejected", async () => {
