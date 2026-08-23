@@ -71,7 +71,10 @@ export class LiveFetcher implements Fetcher {
   constructor(o: LiveFetcherOptions = {}) {
     this.timeoutMs = o.timeoutMs ?? 15_000;
     this.maxBytes = o.maxBytes ?? 2_000_000;
-    this.ua = o.userAgent ?? "claygent-verify/0.1 (+citation verification; contact via repo)";
+    // Some official sites (e.g. mayor.lacity.gov, verified 2026-08-22) return 403 to non-browser
+    // user-agents, which would read as a dead URL (V05). Default to a standard browser UA; the
+    // fetcher is read-only, polite (one request per URL per run, cached), and public pages only.
+    this.ua = o.userAgent ?? process.env["VERIFY_USER_AGENT"] ?? "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36 claygent-verify/0.1";
     this.cache = o.cache ?? new Map();
   }
   async get(url: string): Promise<PageInfo> {
