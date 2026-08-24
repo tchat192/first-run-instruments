@@ -10,9 +10,12 @@ the Workflows docs — before and during my first days in the product.
 > data. It is not affiliated with Clay and does not imply any integration
 > beyond the public CLI and API.
 
-<!-- TODO before sending: after the live weekend, replace this line with one
-     sentence on what the verifier showed on my own Claygent column, and
-     re-record the fixtures. Until then, every number in fixtures/ is synthetic. -->
+Live run 2026-08-24 (Clay workspace 1338438): the deterministic subset of this
+rubric ran as a Workflows code node against my own Claygent extraction. Across
+five runs it failed closed twice when the model returned AMBIGUOUS rather than
+infer a geography or period, and passed only when the extraction carried metric,
+geography, and period verbatim from the page — 5 credits, 5 actions, every run
+attributable. Fixtures in `fixtures/` are still synthetic.
 
 ## claygent-verify (`tools/verify`) — the thing this repo is for
 
