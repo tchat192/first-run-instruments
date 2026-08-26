@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { CLAIM_FACTOR_IDS, PROVIDER_FACTOR_IDS, WEIGHTS } from "./score.js";
 import { LOOP_STATES } from "./loop.js";
 import { LANE_IDS, LANE_OWNERSHIP } from "./lenses.js";
+import { CHANNELS, REQUEST_OUTCOMES } from "./requests.js";
 
 const doctrine = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "SCORE.md"), "utf8");
 
@@ -51,5 +52,21 @@ describe("SCORE.md ↔ code sync", () => {
 
   it("the human-approve deviation is documented", () => {
     expect(doctrine).toMatch(/auto-drafts and never auto-sends/);
+  });
+});
+
+describe("request-clock doctrine sync", () => {
+  it("contains every RQ rule id", () => {
+    for (let n = 1; n <= 7; n += 1) {
+      expect(doctrine, `missing RQ${n} in SCORE.md`).toContain(`| RQ${n} |`);
+    }
+  });
+
+  it("exports both channels and all five outcomes named by the doctrine", () => {
+    expect(CHANNELS).toEqual(["cpra", "press"]);
+    expect(REQUEST_OUTCOMES).toEqual(["pending", "produced", "referred", "denied", "silence"]);
+    for (const value of [...CHANNELS, ...REQUEST_OUTCOMES]) {
+      expect(doctrine).toContain(`\`${value}\``);
+    }
   });
 });

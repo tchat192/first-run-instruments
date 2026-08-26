@@ -124,3 +124,19 @@ factors it owns; the merge rejects readings for foreign factors rather than
 silently accepting them. A completed lane must return every factor it owns,
 and each reading must be `checks_out`, `doesnt`, or `cant_check`; to represent
 a lane that was not run, omit that LaneResult entirely.
+
+## The request clock (RQ rules)
+
+A drafted request that a human sends starts a clock. The clock, not the reply,
+is what the instrument measures: offices are scored on whether public-data
+requests get answered at all.
+
+| id | rule |
+|----|------|
+| RQ1 | channel is `cpra` or `press`; endpoints are institutional only (CPRA portal, records officer, press office) |
+| RQ2 | cpra determination due = sent_at + 10 calendar days (Cal. Gov. Code §7922.535(a)); one agency extension of at most 14 further days may be recorded with its stated reason (§7922.535(b)); press courtesy clock = sent_at + 7 calendar days |
+| RQ3 | outcomes: `pending`, `produced`, `referred`, `denied`, `silence`; `silence` is DERIVED — past due with no response — and can never be set by hand |
+| RQ4 | the first response of any kind stamps `first_response_at` exactly once; the outcome may still change afterward (pending → produced) |
+| RQ5 | overdue-and-pending is the loop condition under which an ACTION_SENT row's single reminder drafts |
+| RQ6 | office stats: response_rate = (produced + referred + denied) ÷ sent count; median calendar days to first response; overdue count. Silence is the complement the instrument exists to expose |
+| RQ7 | no function sends anything; a send is a human act recorded with its date |
