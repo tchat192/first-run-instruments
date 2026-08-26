@@ -12,40 +12,54 @@ the Workflows docs — before and during my first days in the product.
 
 ## An assessment harness in three layers
 
-I use this repository as an assessment harness, not as a pile of model prompts.  
-Every rule exists in three forms: doctrine, a model-facing prompt boundary, and a machine-checkable test.  
-The doctrine records the human policy and stays canonical.  
-The prompt carries only the bounded judgment the model is allowed to make.  
-The tests encode the same rule ids, severities, fixtures, and layer precedence.  
-[`SYNC.md`](tools/verify/rubric/SYNC.md) is the written procedure for changing all three without drift.  
-Deterministic checks run before any model call and reject string, schema, URL, quote, and number failures.  
-The judge answers only whether the fetched page supports the claim.  
-Its own quoted span goes through one last deterministic check before the verdict can stand.  
-The [golden cases](tools/verify/golden/cases.json), [sample report](examples/sample-evaluation-report.md), and [disagreement cases](examples/disagreement-cases.md) show the calibration in practice.  
+The idea: when an AI does research for you, someone should check its work — the
+way a grader checks an exam. This repo is that grader, written down.
 
-## `tools/score`
+Every rule lives in three places that must agree. A plain-English policy file
+says what the rule is and why. A prompt gives the model its one narrow job. A
+test proves the code actually enforces it. If any of the three drift apart, a
+test fails; [`SYNC.md`](tools/verify/rubric/SYNC.md) is the checklist for
+changing them together.
 
-The full policy is in [`SCORE.md`](tools/score/SCORE.md).
+The order of operations is the point. The cheap, certain checks run first: does
+the cited link actually load, is the quoted sentence really on that page, do
+the claim's numbers appear there. Only rows that survive get a model's
+judgment, and the model answers one question — does this page support this
+claim? Then even the model's own citation gets checked before the verdict
+stands. The [golden cases](tools/verify/golden/cases.json), a
+[sample report](examples/sample-evaluation-report.md), and
+[three worked disagreements](examples/disagreement-cases.md) show it behaving
+in practice.
 
-- The composite verifiability score reads every evaluated factor as `checks_out`, `doesnt`, or `cant_check`.
-- Coverage-gated bands keep a thinly evaluated row from passing on a high score alone.
-- The monthly loop auto-drafts the next request and never auto-sends it.
-- Split research lanes keep press, official data, and filings separate before a deterministic merge.
-- The request clock measures institutional response timing while every send remains a human act.
+## The scoring layer (`tools/score`)
+
+Built for a civic project: checking the numbers public officials publish about
+homelessness in Los Angeles. The full policy is in
+[`SCORE.md`](tools/score/SCORE.md); the short version:
+
+- Every number gets checked against public data and marked one of three ways:
+  **checks out**, **doesn't**, or **can't be checked** because the data isn't
+  public.
+- "Can't be checked" lowers the score. In this domain, missing public data is
+  the finding, not an excuse.
+- A row can't pass on a good score alone — enough of it has to have actually
+  been checked.
+- A low score automatically drafts a public-records request aimed at exactly
+  the data that was missing. A person approves every send; nothing emails
+  anyone on its own.
+- The loop rechecks monthly. When a row finally passes, the requests stop.
 
 The two applied builds have overview pages: [Show Your Work — the claims
 ledger](docs/show-your-work.md) and [A Dollar Needs an Address — the provider
-ledger](docs/dollar-address.md).
+ledger](docs/dollar-address.md). The
+[six design candidates](docs/design-candidates.md) apply the same rules to new
+problems.
 
-The [six follow-on design candidates](docs/design-candidates.md) keep the same
-evidence and human-gating constraints while changing the workload.
-
-Live run 2026-08-24 (Clay workspace 1338438): the deterministic subset of this
-rubric ran as a Workflows code node against my own Claygent extraction. Across
-five runs it failed closed twice when the model returned AMBIGUOUS rather than
-infer a geography or period, and passed only when the extraction carried metric,
-geography, and period verbatim from the page — 5 credits, 5 actions, every run
-attributable. Fixtures in `fixtures/` are still synthetic.
+Live run 2026-08-24 (Clay workspace 1338438): the rule-checking layer ran
+inside a Clay workflow against my own AI extraction. Across five runs it
+refused twice — the model hedged rather than name a place and time period — and
+passed only when every fact was on the page, word for word. 5 credits, 5
+actions, every run logged. Fixtures in `fixtures/` are still synthetic.
 
 ## claygent-verify (`tools/verify`) — the thing this repo is for
 
