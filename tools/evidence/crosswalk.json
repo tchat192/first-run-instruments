@@ -1,0 +1,80 @@
+{
+  "version": "1",
+  "metric_families": [
+    "housed",
+    "permanently_housed",
+    "sheltered",
+    "moved_indoors",
+    "retained",
+    "returned",
+    "served",
+    "spent",
+    "built",
+    "other"
+  ],
+  "equivalences": {
+    "housed": ["housed"],
+    "permanently_housed": ["permanently_housed"],
+    "sheltered": ["sheltered"],
+    "moved_indoors": ["moved_indoors"],
+    "retained": ["retained"],
+    "returned": ["returned"],
+    "served": ["served"],
+    "spent": ["spent"],
+    "built": ["built"],
+    "other": ["other"]
+  },
+  "subsets": [
+    {
+      "narrower": "permanently_housed",
+      "broader": "housed",
+      "rationale": "A permanently_housed figure may support a housed claim, never the reverse."
+    }
+  ],
+  "forbidden": [
+    {
+      "families": ["moved_indoors", "housed"],
+      "rationale": "An Inside Safe hotel placement is not permanent housing."
+    },
+    {
+      "families": ["sheltered", "permanently_housed"],
+      "rationale": "Interim shelter is not a permanent-housing outcome."
+    },
+    {
+      "families": ["served", "housed"],
+      "rationale": "Contact is not an outcome."
+    },
+    {
+      "families": ["spent", "housed"],
+      "rationale": "Spending is an input and cannot establish an outcome."
+    },
+    {
+      "families": ["spent", "permanently_housed"],
+      "rationale": "Spending is an input and cannot establish an outcome."
+    },
+    {
+      "families": ["spent", "sheltered"],
+      "rationale": "Spending is an input and cannot establish an outcome."
+    },
+    {
+      "families": ["spent", "moved_indoors"],
+      "rationale": "Spending is an input and cannot establish an outcome."
+    },
+    {
+      "families": ["spent", "retained"],
+      "rationale": "Spending is an input and cannot establish an outcome."
+    },
+    {
+      "families": ["spent", "returned"],
+      "rationale": "Spending is an input and cannot establish an outcome."
+    },
+    {
+      "families": ["spent", "served"],
+      "rationale": "Spending is an input and cannot establish an outcome."
+    },
+    {
+      "families": ["spent", "built"],
+      "rationale": "Spending is an input and cannot establish an outcome."
+    }
+  ]
+}
