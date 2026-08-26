@@ -33,6 +33,10 @@ The full policy is in [`SCORE.md`](tools/score/SCORE.md).
 - Split research lanes keep press, official data, and filings separate before a deterministic merge.
 - The request clock measures institutional response timing while every send remains a human act.
 
+The two applied builds have overview pages: [Show Your Work — the claims
+ledger](docs/show-your-work.md) and [A Dollar Needs an Address — the provider
+ledger](docs/dollar-address.md).
+
 The [six follow-on design candidates](docs/design-candidates.md) keep the same
 evidence and human-gating constraints while changing the workload.
 
