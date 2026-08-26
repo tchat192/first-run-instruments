@@ -38,3 +38,30 @@ Verdict counts: needs_evidence 3 · AMBIGUOUS 1 · NOT_CHECKABLE 2 · PARTIAL 1 
 Score bands: WATCH 10 · PASS 10. Rows
 below the action threshold auto-draft a records request that a human approves;
 nothing sends itself.
+
+## The action layer
+
+A row that scores below the action threshold auto-drafts a records/update
+request. Nothing sends itself: a human approves every send, and requests go to
+institutional channels only — the records (CPRA) portal or press office of the
+office that owns the missing data, never to an individual. A sent CPRA request
+starts the statutory 10-calendar-day determination clock (Cal. Gov. Code
+§7922.535); responses are stamped once, silence is derived rather than
+declared, offices earn a response-rate scoreboard, and a row that reaches PASS
+stops the loop. The full policy is the "request clock" section of
+[`SCORE.md`](../tools/score/SCORE.md).
+
+The drafts standing in the queue right now:
+
+**REQ001** — Venice Community Housing Corporation (score undefined, deficits PF4 PF5):
+
+> Records/update request re: Venice Community Housing Corporation — row Venice Community Housing Corporation. Our public-data check could not verify this row (score 0/100). Specifically: PF4: no direct City payment visible; LAHSA pass-through is invisible one hop down; PF5: 1 gate-fail of 2. We request the current figures or the public dataset location that settles them.
+
+**REQ002** — Liberacion Y Restauracion, Inc. (score undefined, deficits PF1 PF2 PF3 PF4 PF5):
+
+> Records/update request re: Liberacion Y Restauracion, Inc. — row Liberacion Y Restauracion, Inc. Our public-data check could not verify this row (score 0/100). Specifically: PF1: cant_check; PF2: nonprofit with no verifiable EIN; PF3: CA AG registry is search-only; currency not programmatically checkable; PF4: no direct City payment visible; LAHSA pass-through is invisible one hop down; PF5: 1 gate-fail of 1. We request the current figures or the public dataset location that settles them.
+
+Both are addressed to the funder's records office as data custodian.
+Populating the per-office channel directory (portal URLs, records-officer
+addresses) is the next data pass; drafting stays automatic, sending stays
+human.
