@@ -1,11 +1,24 @@
 # Show Your Work — the claims ledger (overview)
 
-Twenty numeric claims about LA homelessness outcomes and spending, made by
-public offices, each tested against a pre-registered public dataset under the
-same published rules. This page is the overview; the working tables (method,
-inbox, ledger, scores, request drafts, source registry, dataset map) live in
-the Clay workspace as `SYW 00`–`SYW 06`, and the scoring policy is
-[`SCORE.md`](../tools/score/SCORE.md).
+Check every number an official publishes against the public data that could
+prove it. Twenty claims from LA's homelessness offices, same rules for every
+office, verdicts a reader can re-derive.
+
+The pipeline:
+
+- Extract each claim from the official page, word for word — paraphrase does
+  not survive the gate.
+- Map it to the pre-registered public dataset that could settle it. No such
+  dataset is a verdict, not a dead end: NOT CHECKABLE.
+- Gate the comparison in code — same verb, same geography, same clock — before
+  any model gives an opinion.
+- Score each row three ways: checks out, doesn't, or can't be checked. Low
+  scores auto-draft the records request that asks for exactly what's missing;
+  a person approves every send.
+
+The working tables (method, inbox, ledger, scores, request drafts, source
+registry, dataset map) live in the Clay workspace as `SYW 00`–`SYW 06`; the
+scoring policy is [`SCORE.md`](../tools/score/SCORE.md).
 
 The method sentence, verbatim: *"This ledger tests public outcome claims
 against public evidence using the same published rules for every office and

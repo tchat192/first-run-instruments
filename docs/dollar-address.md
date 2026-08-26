@@ -1,10 +1,22 @@
 # A Dollar Needs an Address — the provider ledger (overview)
 
-Contract authorizations extracted from 40 LAHSA board and committee agenda
-packets (2019–2026): 275 contract actions, about $993M in authorization line
-items, 117 raw provider names resolved to 82 canonical organizations with 61
-registry-verified EINs. Working tables live in the Clay workspace as
-`DOLLAR 01`–`DOLLAR 03`; roughly 480 Clay credits, every run attributed.
+Trace public homelessness money from a board vote to the organization that
+received it. The run started from 40 LAHSA board and committee packets
+(2019–2026) and produced 275 contract actions worth about $993M, resolving 117
+raw vendor names into 82 real organizations with 61 registry-verified EINs —
+roughly 480 Clay credits, every run attributed.
+
+- Extract every contract action from each agenda page: provider, amount, term,
+  fund source, verbatim.
+- Gate each row in code: an amount that is not on the page word for word fails
+  closed.
+- Resolve every raw name to a real organization — EIN from the IRS record,
+  spelling variants collapsed ("Volunteers of America" arrived eight different
+  ways).
+- Cross-check the City's own checkbook, entity-verified: a name match is a
+  candidate, never a join.
+
+Working tables live in the Clay workspace as `DOLLAR 01`–`DOLLAR 03`.
 
 Top authorized organizations:
 
