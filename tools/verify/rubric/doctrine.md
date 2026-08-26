@@ -92,3 +92,15 @@ consulted, and a final status from the vocabulary above. Batch summary: counts
 by status; rates for fabrication-under-not-found (V02), dead URLs (V05), number
 mismatch (V08), quote mismatch (V07); support rate among judged rows; and the
 list of warn-only rows a human should spot-check first.
+
+## What model grading never decides alone
+
+- Verbatim facts — whether the quote is on the page or the number is present —
+  are decided deterministically, never by a model.
+- No model output alone triggers an action toward a real person.
+- A model never grades output it produced itself.
+- Band thresholds and rubric weights are human policy, versioned in doctrine.
+- Irreversible state transitions require a human.
+
+The judge answers one bounded question — does this page support this claim —
+and the judge's own quoted span is then checked deterministically.

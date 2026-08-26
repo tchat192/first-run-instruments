@@ -10,6 +10,32 @@ the Workflows docs — before and during my first days in the product.
 > data. It is not affiliated with Clay and does not imply any integration
 > beyond the public CLI and API.
 
+## An assessment harness in three layers
+
+I use this repository as an assessment harness, not as a pile of model prompts.  
+Every rule exists in three forms: doctrine, a model-facing prompt boundary, and a machine-checkable test.  
+The doctrine records the human policy and stays canonical.  
+The prompt carries only the bounded judgment the model is allowed to make.  
+The tests encode the same rule ids, severities, fixtures, and layer precedence.  
+[`SYNC.md`](tools/verify/rubric/SYNC.md) is the written procedure for changing all three without drift.  
+Deterministic checks run before any model call and reject string, schema, URL, quote, and number failures.  
+The judge answers only whether the fetched page supports the claim.  
+Its own quoted span goes through one last deterministic check before the verdict can stand.  
+The [golden cases](tools/verify/golden/cases.json), [sample report](examples/sample-evaluation-report.md), and [disagreement cases](examples/disagreement-cases.md) show the calibration in practice.  
+
+## `tools/score`
+
+The full policy is in [`SCORE.md`](tools/score/SCORE.md).
+
+- The composite verifiability score reads every evaluated factor as `checks_out`, `doesnt`, or `cant_check`.
+- Coverage-gated bands keep a thinly evaluated row from passing on a high score alone.
+- The monthly loop auto-drafts the next request and never auto-sends it.
+- Split research lanes keep press, official data, and filings separate before a deterministic merge.
+- The request clock measures institutional response timing while every send remains a human act.
+
+The [six follow-on design candidates](docs/design-candidates.md) keep the same
+evidence and human-gating constraints while changing the workload.
+
 Live run 2026-08-24 (Clay workspace 1338438): the deterministic subset of this
 rubric ran as a Workflows code node against my own Claygent extraction. Across
 five runs it failed closed twice when the model returned AMBIGUOUS rather than
@@ -56,10 +82,14 @@ npx tsx tools/verify/cli.ts --table tbl_xxx --map "claim=Research,url=Source URL
 npx tsx tools/verify/cli.ts --table tbl_xxx --map ... --push-webhook "<review table's inbound webhook URL>"
 # no workspace attached? replay fixtures and synthetic pages:
 CLAY_MODE=replay VERIFY_FETCH=fake npx tsx tools/verify/cli.ts --input tools/verify/golden/rows.example.json --judge none
+# replay the golden rows, pages, and FakeJudge answers used by the sample report:
+node --import tsx tools/verify/cli.ts --input tools/verify/golden/rows.example.json --fixture-pages tools/verify/golden/pages.json --fake-judge tools/verify/golden/judge.json --fixture-report-header --md examples/sample-evaluation-report.md
 ```
 
 The judge defaults to `claude-opus-5` via the Anthropic SDK (`ANTHROPIC_API_KEY`
 or an `ant auth` profile). `--judge none` runs the deterministic layer only. The
+`--fake-judge` and `--fixture-pages` flags run the same pipeline entirely from
+replay fixtures; they do not change the live defaults. The
 live fetcher refuses loopback, private-range, and cloud-metadata hosts and
 checks every redirect hop; it does not read PDFs (a PDF citation fails V05 with
 the reason stated, for a human to read).
@@ -89,7 +119,7 @@ npx tsx tools/burn/cli.ts plan function:tbl_xxx --items 250   # exit 3 = exceeds
 
 ```bash
 npm install
-npm run typecheck && npm test          # 72 tests, no network, no keys
+npm run typecheck && npm test          # 156 tests, no network, no keys
 ```
 
 Clean-room TypeScript, strict `tsc`, `vitest`; runtime deps are `@anthropic-ai/sdk`

@@ -1,0 +1,14 @@
+{
+  "https://maplestreetfood.example/reports/regional-meals-2025": {
+    "status": 200,
+    "text": "Maple Street Food Cooperative hosted one listening session for the county food-access report. A regional survey counted 480 weekly meal deliveries in 2025 across twelve independent providers. The report does not attribute that total to the cooperative or to its grant."
+  },
+  "https://maplestreetfood.example/updates/grant-deliveries": {
+    "status": 200,
+    "text": "Maple Street Food Cooperative delivered 480 meals each week with support from its 2025 grant. The delivery route served four apartment buildings."
+  },
+  "https://maplestreetfood.example/updates/volunteer-training": {
+    "status": 200,
+    "text": "Maple Street Food Cooperative trained 36 pantry volunteers in 2025. The sessions covered intake, food handling, and delivery routing."
+  }
+}

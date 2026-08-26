@@ -24,6 +24,6 @@ They drift if you let them. The procedure:
    - a rule id the judge prompt references does not exist,
    - `codenode.py` and `rules.ts` disagree on any golden case they both cover.
 
-What model grading must never decide alone is listed in `doctrine.md`; the
-sync test also asserts those ids are implemented as deterministic checks, not
-delegated to the prompt.
+What model grading never decides alone is listed in `doctrine.md`; the sync
+test asserts that the five boundaries are present in both doctrine and prompt,
+and that the verbatim-fact rule ids are deterministic checks.

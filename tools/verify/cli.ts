@@ -6,6 +6,9 @@
  *   --table tbl_xxx [--map ...]  (live: `clay tables rows list`, paged)
  *   --map claim=Claim,url=Source URL,found=Found,quote=Quote,entity=Name,entityDomain=Domain,confidence=Confidence,asOf=As of
  *   --judge anthropic|none       (default: anthropic if ANTHROPIC_API_KEY or an `ant auth` profile is present, else none)
+ *   --fixture-pages pages.json   (use replay page text instead of the network)
+ *   --fake-judge judge.json      (use scripted FakeJudge answers instead of a model)
+ *   --fixture-report-header      (prepend five reproducibility lines to markdown)
  *   --model claude-opus-5        (judge model)
  *   --max-judge N                (cap model calls)
  *   --out report.json --md report.md
@@ -21,7 +24,7 @@ import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 import { ClayError, listRows, type ClayCliOptions, type ClayRow } from "../../src/clay-cli.js";
 import { FakeFetcher, LiveFetcher, type Fetcher } from "./fetch.js";
-import { AnthropicJudge, type Judge } from "./judge.js";
+import { AnthropicJudge, FakeJudge, JudgeOutput, type Judge } from "./judge.js";
 import type { ClaimRow, PageInfo } from "./rubric/rules.js";
 import { renderMarkdown, verifyBatch } from "./verify.js";
 
@@ -37,6 +40,26 @@ export interface FieldMap {
   confidence?: string | undefined;
   asOf?: string | undefined;
   id?: string | undefined;
+}
+
+interface FakeJudgeFixture {
+  script: Array<{ claimIncludes: string; answer: JudgeOutput }>;
+  fallback?: JudgeOutput;
+}
+
+function shellArg(s: string): string {
+  return /^[A-Za-z0-9_./:=,-]+$/.test(s) ? s : `'${s.replace(/'/g, `'"'"'`)}'`;
+}
+
+async function loadFakeJudge(file: string): Promise<FakeJudge> {
+  const parsed = JSON.parse(await readFile(file, "utf8")) as Partial<FakeJudgeFixture>;
+  if (!Array.isArray(parsed.script)) throw new Error("--fake-judge fixture needs a script array");
+  const script = parsed.script.map((entry, i) => {
+    if (!entry || typeof entry.claimIncludes !== "string") throw new Error(`--fake-judge script[${i}] needs claimIncludes`);
+    return { claimIncludes: entry.claimIncludes, answer: JudgeOutput.parse(entry.answer) };
+  });
+  const fallback = parsed.fallback === undefined ? undefined : JudgeOutput.parse(parsed.fallback);
+  return fallback ? new FakeJudge(script, fallback) : new FakeJudge(script);
 }
 
 export function parseMap(s: string | undefined): FieldMap | null {
@@ -119,6 +142,9 @@ export async function main(argv: string[]): Promise<number> {
       table: { type: "string" },
       map: { type: "string" },
       judge: { type: "string" },
+      "fixture-pages": { type: "string" },
+      "fake-judge": { type: "string" },
+      "fixture-report-header": { type: "boolean", default: false },
       model: { type: "string", default: "claude-opus-5" },
       "max-judge": { type: "string" },
       out: { type: "string" },
@@ -130,7 +156,7 @@ export async function main(argv: string[]): Promise<number> {
     },
   });
   if (values.help || (!values.input && !values.table)) {
-    process.stdout.write("claygent-verify --input rows.json | --table tbl_x [--map claim=..,url=..,found=..] [--judge anthropic|none] [--model m] [--max-judge N] [--out r.json] [--md r.md] [--push-webhook URL]\n");
+    process.stdout.write("claygent-verify --input rows.json | --table tbl_x [--map claim=..,url=..,found=..] [--judge anthropic|none] [--fixture-pages pages.json] [--fake-judge judge.json] [--fixture-report-header] [--model m] [--max-judge N] [--out r.json] [--md r.md] [--push-webhook URL]\n");
     return values.help ? 0 : 2;
   }
   try {
@@ -152,15 +178,22 @@ export async function main(argv: string[]): Promise<number> {
     }
 
     let fetcher: Fetcher;
-    if (process.env["VERIFY_FETCH"] === "fake") {
-      const pages = JSON.parse(await readFile(path.join(here, "golden", "pages.json"), "utf8")) as Record<string, PageInfo>;
+    if (values["fixture-pages"] || process.env["VERIFY_FETCH"] === "fake") {
+      const pagesFile = values["fixture-pages"] ?? path.join(here, "golden", "pages.json");
+      const pages = JSON.parse(await readFile(pagesFile, "utf8")) as Record<string, PageInfo>;
       fetcher = new FakeFetcher(pages);
     } else fetcher = new LiveFetcher();
 
-    const wantJudge = values.judge ?? (process.env["ANTHROPIC_API_KEY"] ? "anthropic" : "none");
+    if (values["fake-judge"] && values.judge) throw new Error("use either --fake-judge or --judge, not both");
+    const wantJudge = values["fake-judge"] ? "fake" : (values.judge ?? (process.env["ANTHROPIC_API_KEY"] ? "anthropic" : "none"));
     let judge: Judge | null = null;
     if (wantJudge === "anthropic") judge = new AnthropicJudge({ model: values.model ?? "claude-opus-5" });
+    else if (wantJudge === "fake") judge = await loadFakeJudge(values["fake-judge"]!);
     else if (wantJudge !== "none") throw new Error(`--judge must be anthropic|none`);
+
+    if (values["fixture-report-header"] && (!values["fixture-pages"] || !values["fake-judge"])) {
+      throw new Error("--fixture-report-header needs --fixture-pages and --fake-judge");
+    }
 
     const vocab = values["confidence-vocab"] ? values["confidence-vocab"].split(",").map((s) => s.trim()) : undefined;
     const maxJudge = values["max-judge"] !== undefined ? Number(values["max-judge"]) : undefined;
@@ -168,7 +201,18 @@ export async function main(argv: string[]): Promise<number> {
     if (maxJudge !== undefined) opts.maxJudge = maxJudge;
     const { results, summary } = await verifyBatch(rows, opts);
 
-    const md = renderMarkdown(results, summary);
+    const report = renderMarkdown(results, summary);
+    const md = values["fixture-report-header"]
+      ? [
+          `> This is the verifier's generated evaluation report over replay rows from \`${values.input}\`.`,
+          `> Page reads came from \`${values["fixture-pages"]}\` through \`FakeFetcher\`.`,
+          `> Semantic judgments came from \`${values["fake-judge"]}\` through \`FakeJudge\`.`,
+          "> The run makes no network calls and needs no API key.",
+          `> Regenerate: \`node --import tsx tools/verify/cli.ts ${argv.map(shellArg).join(" ")}\``,
+          "",
+          report,
+        ].join("\n")
+      : report;
     if (values.md) await writeFile(values.md, md, "utf8");
     if (values.out) await writeFile(values.out, JSON.stringify({ results, summary }, null, 2), "utf8");
     if (!values.md && !values.out) process.stdout.write(md + "\n");

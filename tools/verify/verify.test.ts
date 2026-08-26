@@ -12,6 +12,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const pages = JSON.parse(readFileSync(path.join(here, "golden", "pages.json"), "utf8")) as Record<string, PageInfo>;
 const golden = JSON.parse(readFileSync(path.join(here, "golden", "cases.json"), "utf8")) as { cases: Array<{ row: ClaimRow }> };
 const rows = golden.cases.map((c) => c.row);
+const fixtureRoot = path.join(here, "..", "..", "fixtures");
 
 describe("verifyBatch end-to-end (fake fetcher + fake judge)", () => {
   it("routes rows to the right final status and only judges what passed", async () => {
@@ -63,6 +64,37 @@ describe("verifyBatch end-to-end (fake fetcher + fake judge)", () => {
     expect(results[0]!.spanMismatch).toBe(true);
     expect(results[0]!.judged?.verdict).toBe("supported"); // kept for the human reviewer
     expect(results[0]!.findings.some((f) => f.ruleId === "V07" && f.severity === "fail")).toBe(true);
+  });
+
+  it("keeps layer precedence visible across the three disagreement fixtures", async () => {
+    const disagreementRows = JSON.parse(readFileSync(path.join(fixtureRoot, "verify-disagreement-rows.json"), "utf8")) as ClaimRow[];
+    const disagreementPages = JSON.parse(readFileSync(path.join(fixtureRoot, "verify-disagreement-pages.json"), "utf8")) as Record<string, PageInfo>;
+    const judgeFixture = JSON.parse(readFileSync(path.join(fixtureRoot, "verify-disagreement-judge.json"), "utf8")) as {
+      script: ConstructorParameters<typeof FakeJudge>[0];
+      fallback: ConstructorParameters<typeof FakeJudge>[1];
+    };
+    const judge = new FakeJudge(judgeFixture.script, judgeFixture.fallback);
+    const { results, summary } = await verifyBatch(disagreementRows, { fetcher: new FakeFetcher(disagreementPages), judge, concurrency: 1 });
+    const byId = Object.fromEntries(results.map((r) => [r.id, r]));
+
+    expect(byId["d01"]!.status).toBe("unsupported");
+    expect(byId["d01"]!.findings).toEqual([]);
+    expect(byId["d01"]!.judged?.verdict).toBe("unsupported");
+
+    expect(byId["d02"]!.status).toBe("rejected");
+    expect(byId["d02"]!.findings.some((f) => f.ruleId === "V07" && f.severity === "fail")).toBe(true);
+    expect(byId["d02"]!.judged).toBeUndefined();
+
+    expect(byId["d03"]!.status).toBe("rejected");
+    expect(byId["d03"]!.judged?.verdict).toBe("supported");
+    expect(byId["d03"]!.spanMismatch).toBe(true);
+    expect(summary.judgeCalls).toBe(2);
+    expect(judge.calls.map((c) => c.claim)).not.toContain(disagreementRows[1]!.claim);
+
+    const counterfactual = new FakeJudge(judgeFixture.script, judgeFixture.fallback);
+    const d02 = disagreementRows[1]!;
+    const d02Answer = await counterfactual.judge({ entity: d02.entity ?? null, claim: d02.claim!, url: d02.sourceUrl!, pageText: disagreementPages[d02.sourceUrl!]!.text });
+    expect(d02Answer.verdict).toBe("supported");
   });
 
   it("maxJudge caps model calls; overflow rows are unjudged, not rejected", async () => {

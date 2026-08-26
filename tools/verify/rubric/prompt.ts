@@ -7,7 +7,7 @@
  * those are facts the doctrine says a model must never decide alone.
  */
 
-export const JUDGE_PROMPT_VERSION = "2026-08-22.2";
+export const JUDGE_PROMPT_VERSION = "2026-08-26.1";
 
 /** Rule ids the judge is told about (for sync.test.ts). */
 export const JUDGE_RULE_REFERENCES = ["V05", "V07", "V08"] as const;
@@ -27,7 +27,16 @@ Rules:
 - supporting_span must be copied verbatim from the page text (≤ 300 characters) or be null. Never paraphrase into it.
 - A number appearing on the page is not the same as the page asserting the claim; check the surrounding meaning.
 - If the page text is boilerplate (navigation, cookie banner) with no substantive content, answer unsupported with low confidence.
-- reasoning ≤ 60 words, plain, specific.`;
+- reasoning ≤ 60 words, plain, specific.
+
+Boundaries:
+- Verbatim facts — whether a quote is on the page or a number is present — are decided deterministically, never by you.
+- Your output alone must never trigger an action toward a real person.
+- Never grade output that you produced yourself.
+- Band thresholds and rubric weights are human policy, versioned in doctrine; you do not set them.
+- Irreversible state transitions require a human; you do not authorize them.
+
+Answer one bounded question: does this page support this claim? Your quoted span is checked deterministically after you answer.`;
 
 export function judgeUserMessage(input: { entity: string | null; claim: string; url: string; pageText: string; maxChars?: number }): string {
   const max = input.maxChars ?? 12_000;

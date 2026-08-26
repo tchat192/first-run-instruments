@@ -39,13 +39,30 @@ describe("doctrine ↔ rules.ts", () => {
       expect(body, `${r.id} severity should be ${r.severity}`).toContain(`severity: "${r.severity}"`);
     }
   });
-  it("the rules the judge must never decide alone are deterministic checks, and the prompt references existing ids", () => {
+  it("model-grading boundaries stay in doctrine and the runtime prompt", () => {
     for (const id of ["V02", "V04", "V05", "V07", "V08"]) expect(RULE_IDS).toContain(id);
     for (const id of JUDGE_RULE_REFERENCES) {
       expect(RULE_IDS).toContain(id);
       expect(JUDGE_SYSTEM).toContain(id);
     }
     expect(doctrine).toContain("What the judge must never decide alone");
+    expect(doctrine).toContain("What model grading never decides alone");
+    for (const text of [
+      "decided deterministically, never by a model",
+      "No model output alone triggers an action toward a real person",
+      "A model never grades output it produced itself",
+      "Band thresholds and rubric weights are human policy, versioned in doctrine",
+      "Irreversible state transitions require a human",
+    ]) expect(doctrine).toContain(text);
+    for (const text of [
+      "decided deterministically, never by you",
+      "Your output alone must never trigger an action toward a real person",
+      "Never grade output that you produced yourself",
+      "Band thresholds and rubric weights are human policy, versioned in doctrine",
+      "Irreversible state transitions require a human",
+      "does this page support this claim",
+      "quoted span is checked deterministically",
+    ]) expect(JUDGE_SYSTEM).toContain(text);
   });
 });
 

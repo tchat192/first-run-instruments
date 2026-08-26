@@ -1,0 +1,28 @@
+{
+  "script": [
+    {
+      "claimIncludes": "$12,400",
+      "answer": {
+        "verdict": "supported",
+        "supporting_span": "The 2025 book sale raised $12,400 for the branch",
+        "reasoning": "The page attributes the stated amount and event to the named Friends group.",
+        "confidence": 0.95
+      }
+    },
+    {
+      "claimIncludes": "4,150 students, up 6%",
+      "answer": {
+        "verdict": "supported",
+        "supporting_span": "Fall 2025 enrollment: 4,150 students, up 6% from fall 2024",
+        "reasoning": "The page states the enrollment total and change for the named college.",
+        "confidence": 0.94
+      }
+    }
+  ],
+  "fallback": {
+    "verdict": "unsupported",
+    "supporting_span": null,
+    "reasoning": "The replay fixture does not support the claim.",
+    "confidence": 0.7
+  }
+}

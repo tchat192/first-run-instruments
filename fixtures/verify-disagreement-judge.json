@@ -1,0 +1,37 @@
+{
+  "script": [
+    {
+      "claimIncludes": "funded 480 weekly meal deliveries",
+      "answer": {
+        "verdict": "unsupported",
+        "supporting_span": "A regional survey counted 480 weekly meal deliveries in 2025 across twelve independent providers.",
+        "reasoning": "The number describes a regional total; the page does not attribute it to the cooperative or its grant.",
+        "confidence": 0.98
+      }
+    },
+    {
+      "claimIncludes": "supported 480 meal deliveries each week",
+      "answer": {
+        "verdict": "supported",
+        "supporting_span": "Maple Street Food Cooperative delivered 480 meals each week with support from its 2025 grant.",
+        "reasoning": "The page states the entity, grant, cadence, and amount in one sentence.",
+        "confidence": 0.99
+      }
+    },
+    {
+      "claimIncludes": "trained 36 pantry volunteers",
+      "answer": {
+        "verdict": "supported",
+        "supporting_span": "The cooperative trained thirty-six volunteers during the annual pantry program.",
+        "reasoning": "The page supports the claim.",
+        "confidence": 0.97
+      }
+    }
+  ],
+  "fallback": {
+    "verdict": "unsupported",
+    "supporting_span": null,
+    "reasoning": "No scripted fixture matched this claim.",
+    "confidence": 0.5
+  }
+}

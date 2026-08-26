@@ -1,0 +1,28 @@
+[
+  {
+    "id": "d01",
+    "entity": "Maple Street Food Cooperative",
+    "entityDomain": "maplestreetfood.example",
+    "claim": "Maple Street Food Cooperative's 2025 grant funded 480 weekly meal deliveries.",
+    "found": true,
+    "sourceUrl": "https://maplestreetfood.example/reports/regional-meals-2025",
+    "quote": "A regional survey counted 480 weekly meal deliveries in 2025"
+  },
+  {
+    "id": "d02",
+    "entity": "Maple Street Food Cooperative",
+    "entityDomain": "maplestreetfood.example",
+    "claim": "Maple Street Food Cooperative's 2025 grant supported 480 meal deliveries each week.",
+    "found": true,
+    "sourceUrl": "https://maplestreetfood.example/updates/grant-deliveries",
+    "quote": "The grant funded 480 weekly deliveries throughout 2025"
+  },
+  {
+    "id": "d03",
+    "entity": "Maple Street Food Cooperative",
+    "entityDomain": "maplestreetfood.example",
+    "claim": "Maple Street Food Cooperative trained 36 pantry volunteers in 2025.",
+    "found": true,
+    "sourceUrl": "https://maplestreetfood.example/updates/volunteer-training"
+  }
+]
