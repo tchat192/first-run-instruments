@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -14,7 +14,10 @@ function ledgerReading(gate: string): Compatibility {
   return "compatible";
 }
 
-describe("crosswalk reality check against Show Your Work", () => {
+// The reference ledger lives in a sibling working directory that is not part of
+// this repository; on a standalone clone this reality check skips rather than
+// fails. The pinned disagreements it asserts are documented in CROSSWALK.md.
+describe.skipIf(!existsSync(resolve(referenceRoot, "CLAIMS_LEDGER.csv")))("crosswalk reality check against Show Your Work", () => {
   it("evaluates every populated compatibility_gate and pins disagreements as ledger findings", () => {
     const ledger = parseCsvRecords(readFileSync(resolve(referenceRoot, "CLAIMS_LEDGER.csv"), "utf8"));
     const datasets = parseCsvRecords(readFileSync(resolve(referenceRoot, "dataset-map.csv"), "utf8"));
