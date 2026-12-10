@@ -1,9 +1,8 @@
 # first-run-instruments
 
-A citation verifier for Claygent output, plus the small credit sampler I used
-to measure my own first run. Both came out of studying Clay's developer
-surface as a new user — the agent plugin, the `clay` CLI, the public API, and
-the Workflows docs — before and during my first days in the product.
+A citation verifier for AI research output. When an AI does research for you,
+someone should check its work — the way a grader checks an exam. This repo is
+that grader, written down.
 
 > This repository reimplements general patterns I developed in production work,
 > using new code and synthetic data. It contains no client code or confidential
@@ -11,9 +10,6 @@ the Workflows docs — before and during my first days in the product.
 > beyond the public CLI and API.
 
 ## An assessment harness in three layers
-
-The idea: when an AI does research for you, someone should check its work — the
-way a grader checks an exam. This repo is that grader, written down.
 
 Every rule lives in three places that must agree. A plain-English policy file
 says what the rule is and why. A prompt gives the model its one narrow job. A
@@ -61,7 +57,7 @@ refused twice — the model hedged rather than name a place and time period — 
 passed only when every fact was on the page, word for word. 5 credits, 5
 actions, every run logged. Fixtures in `fixtures/` are still synthetic.
 
-## claygent-verify (`tools/verify`) — the thing this repo is for
+## claygent-verify (`tools/verify`)
 
 Claygent's own guidance already hardens research: force a schema, ask for the
 source URL, allow "Not found," test in Claygent Builder, and — Clay's own
@@ -112,7 +108,7 @@ live fetcher refuses loopback, private-range, and cloud-metadata hosts and
 checks every redirect hop; it does not read PDFs (a PDF citation fails V05 with
 the reason stated, for a human to read).
 
-## clay-burn (`tools/burn`) — the sampler behind the numbers in my note
+## clay-burn (`tools/burn`)
 
 Clay already shows spend over time (usage graphs with per-interval breakdown,
 July 2026), attributes spend to workbooks, functions, and MCP users (June
@@ -158,6 +154,13 @@ and `zod` for the judge, nothing else.
   runs per sample are read; a run's total can land in a later sample than the
   balance drop it caused; tables and columns outside Workflows are not visible.
   The report says "covering X% of the interval's consumption," not "explains."
+
+## Where it came from
+
+A citation verifier for Claygent output, plus the small credit sampler I used
+to measure my own first run. Both came out of studying Clay's developer
+surface as a new user — the agent plugin, the `clay` CLI, the public API, and
+the Workflows docs — before and during my first days in the product.
 
 ## What this is not
 
